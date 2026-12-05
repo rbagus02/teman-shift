@@ -101,16 +101,16 @@ Siklus rotasi shift harian berurutan dari **`P1` (atau `R`) $\rightarrow$ `P2` $
 ### A. Format Input Copy-Paste Excel Online
 Teks berasal dari salinan tabel Excel online (baris dipisahkan `\n` atau `\r\n`, kolom dipisahkan `\t`). Jumlah baris (personil) dan kolom (hari) bersifat dinamis:
 ```text
-Alfat Mahardika	L	L	P3	L	L	P1	P3	L	L	P1	P3	L	L	P1	P2	P3	P3	L	L	P1	P1	P1	P2	P3	L	L	C	C	C	C	L
-Rio Bagus Setiawan	L	L	P2	L	P2	L	P2	L	L	P1	P1	P1	P3	L	L	P1	P1	P3	L	L	P1	P1	P2	L	P1	P3	L	L	P2	P2	P2
-Sulis Tiyah	P1	P2	L	L	L	P2	P2	P2	P2	L	L	P2	P2	P2	P2	P2	L	L	L	L	L	P2	P2	P2	P2	L	L	L	P1	P1	P1				
+Budi Santoso	L	L	P3	L	L	P1	P3	L	L	P1	P3	L	L	P1	P2	P3	P3	L	L	P1	P1	P1	P2	P3	L	L	C	C	C	C	L
+Andi Pratama	L	L	P2	L	P2	L	P2	L	L	P1	P1	P1	P3	L	L	P1	P1	P3	L	L	P1	P1	P2	L	P1	P3	L	L	P2	P2	P2
+Citra Lestari	P1	P2	L	L	L	P2	P2	P2	P2	L	L	P2	P2	P2	P2	P2	L	L	L	L	L	P2	P2	P2	P2	L	L	L	P1	P1	P1				
 ```
 
 ### B. Aturan Pembersihan & Validasi Parser Lanjutan
 1. **Sanitasi Baris & Deteksi Header:**
    - Pecah teks berdasarkan newline (`\r?\n`).
    - Abaikan baris yang benar-benar kosong (`line.trim().isEmpty`).
-   - Pada setiap baris, hapus karakter `\t` dan spasi berlebih **hanya di ujung kanan baris** (`replaceAll(RegExp(r'[\t\s]+$'), '')`), agar sel kosong tambahan di kanan (seperti pada baris `Sulis Tiyah`) tidak terbaca sebagai kolom tanggal tambahan.
+   - Pada setiap baris, hapus karakter `\t` dan spasi berlebih **hanya di ujung kanan baris** (`replaceAll(RegExp(r'[\t\s]+$'), '')`), agar sel kosong tambahan di kanan (seperti pada baris `Citra Lestari`) tidak terbaca sebagai kolom tanggal tambahan.
    - **Abaikan Baris Header Tanggal (jika ikut tersalin):** Jika kolom indeks `0` kosong atau bernilai `"NAMA"` / `"NAME"` (case-insensitive) DAN kolom indeks `1` bernilai `"1"`, lewati baris tersebut.
 2. **Ekstraksi & Normalisasi Jumlah Kolom Dinamis:**
    - Pecah setiap baris valid dengan delimiter `\t`.
@@ -131,17 +131,17 @@ Seluruh state aplikasi disimpan dalam penyimpanan lokal (misalnya key `"app_stat
 
 ```json
 {
-  "selected_user_name": "Rio Bagus Setiawan",
+  "selected_user_name": "Andi Pratama",
   "active_schedule": {
     "year": 2026,
     "month": 12,
     "records": [
       {
-        "name": "Alfat Mahardika",
+        "name": "Budi Santoso",
         "shifts": ["L", "L", "P3", "L", "L", "P1", "P3", "L", "L", "P1", "P3", "L", "L", "P1", "P2", "P3", "P3", "L", "L", "P1", "P1", "P1", "P2", "P3", "L", "L", "C", "C", "C", "C", "L"]
       },
       {
-        "name": "Rio Bagus Setiawan",
+        "name": "Andi Pratama",
         "shifts": ["L", "L", "P2", "L", "P2", "L", "P2", "L", "L", "P1", "P1", "P1", "P3", "L", "L", "P1", "P1", "P3", "L", "L", "P1", "P1", "P2", "L", "P1", "P3", "L", "L", "P2", "P2", "P2"]
       }
     ]
@@ -161,7 +161,7 @@ Seluruh state aplikasi disimpan dalam penyimpanan lokal (misalnya key `"app_stat
 
 ### A. Layout Layar Utama (3 Zona Vertikal)
 1. **Zona 1 — Header Identitas & Aksi (Top Section):**
-   - Menampilkan label kecil *"Pengguna Aktif"* dan nama pengguna saat ini (misal: **Rio Bagus Setiawan**) dengan `maxLines: 2` dan `overflow: TextOverflow.ellipsis`.
+   - Menampilkan label kecil *"Pengguna Aktif"* dan nama pengguna saat ini (misal: **Andi Pratama**) dengan `maxLines: 2` dan `overflow: TextOverflow.ellipsis`.
    - Dua tombol aksi yang mudah dijangkau:
      - **Ganti Pengguna:** Membuka *modal bottom sheet* / dialog daftar seluruh personil dari `active_schedule` (dilengkapi kolom filter/pencarian teks untuk mempercepat pemilihan nama).
      - **Update Jadwal:** Membuka halaman/dialog input untuk menempel jadwal baru.
@@ -211,7 +211,7 @@ Seluruh state aplikasi disimpan dalam penyimpanan lokal (misalnya key `"app_stat
 | :--- | :--- | :--- | :--- |
 | **QA-01** | **Input Pertama Kali & Sanitasi Dinamis** | Paste sampel dengan jumlah personil acak (misal 15 atau 38 baris, termasuk trailing tabs) saat database kosong. | Aplikasi membaca seluruh personil dan kolom tanggal secara dinamis tanpa error, lalu meminta user memilih namanya sendiri. |
 | **QA-02** | **Aturan Cutoff Jam 07:00** | Set jam perangkat ke tanggal 5 pukul `06:59`, lalu ubah ke `07:00`. | Pada `06:59` aplikasi menampilkan jadwal tanggal 4. Pada `07:00` aplikasi berubah menampilkan jadwal tanggal 5. |
-| **QA-03** | **Penggabungan `P1` dan `R`** | Pilih user berkode `P1` pada tanggal tertentu (misal *Rio Bagus Setiawan* tgl 10), lalu uji juga user berkode `R` (*Adinda Ayu Fatimah* tgl 10). | Keduanya saling menampilkan daftar rekan yang berkode `P1` maupun `R`, dan nama user aktif tidak muncul di daftar. |
+| **QA-03** | **Penggabungan `P1` dan `R`** | Pilih user berkode `P1` pada tanggal tertentu (misal *Andi Pratama* tgl 10), lalu uji juga user berkode `R` (*Dewi Kartika* tgl 10). | Keduanya saling menampilkan daftar rekan yang berkode `P1` maupun `R`, dan nama user aktif tidak muncul di daftar. |
 | **QA-04** | **Status `L` dan `C`** | Pilih user yang pada tanggal efektif memiliki kode `L`, lalu uji tanggal dengan kode `C`. | Layar menampilkan **"Anda Libur"** / **"Anda Cuti"**; daftar rekan dan dropdown shift sebelum/sesudah disembunyikan. |
 | **QA-05** | **Input H-3 vs Tanggal 1–27 (Dinamis)** | Set tanggal perangkat ke `29 Desember` (31 hari -> H-3) lalu paste jadwal baru. Ulangi tes pada `26 Februari` (28 hari -> H-3). | Data masuk ke `upcoming_schedule`, banner antrean muncul, dan jadwal bulan berjalan tetap tampil hingga tgl 1 pukul `07:00`. |
 | **QA-06** | **Transisi Dini Hari Tanggal 1** | Dengan `upcoming_schedule` terisi untuk Januari, set jam perangkat ke `1 Januari pukul 02:00`, lalu ubah ke `07:00`. | Pada `02:00` masih membaca `31 Desember` dari jadwal lama. Pada `07:00` otomatis mempromosikan jadwal Januari dan membaca `1 Januari`. |
