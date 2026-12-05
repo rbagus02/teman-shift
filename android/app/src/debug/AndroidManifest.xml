@@ -1,0 +1,6 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Izin INTERNET khusus build debug agar Dart VM Service (hot reload & flutter run)
+         dapat membuka socket lokal 127.0.0.1. Build release tetap memakai src/main/AndroidManifest.xml
+         yang 100% tanpa izin INTERNET sesuai SPEC.md. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+</manifest>

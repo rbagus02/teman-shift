@@ -1,0 +1,9 @@
+/build/
+/.dart_tool/
+/android/.gradle/
+/android/local.properties
+*.apk
+*.jks
+*.keystore
+key.properties
+Thumbs.db
