@@ -28,7 +28,7 @@ enum ShiftStatusKind {
   unavailable,
 }
 
-/// Informasi daftar personil pada shift sebelum atau setelah pengguna aktif.
+/// Informasi daftar personil pada shift tertentu (sebelum, sesudah, atau saat libur).
 class AdjacentShiftInfo {
   const AdjacentShiftInfo({
     required this.shiftLabel,
@@ -50,6 +50,7 @@ class ShiftEvaluation {
     this.offOrLeaveMessage,
     this.previousShift,
     this.nextShift,
+    this.offDayShiftGroups = const [],
   });
 
   final ShiftStatusKind kind;
@@ -59,6 +60,7 @@ class ShiftEvaluation {
   final String? offOrLeaveMessage;
   final AdjacentShiftInfo? previousShift;
   final AdjacentShiftInfo? nextShift;
+  final List<AdjacentShiftInfo> offDayShiftGroups;
 }
 
 /// Logika bisnis waktu, transisi bulan, dan pencocokan shift sesuai SPEC.md Bagian 2.
@@ -132,7 +134,8 @@ class ShiftLogic {
     return !activeSchedule.matchesYearMonth(effectiveDate);
   }
 
-  /// Bagian 2.D & 2.E: Pencocokan kode shift, rekan satu shift, serta shift sebelum/sesudah.
+  /// Bagian 2.E & 2.F: Pencocokan kode shift (termasuk P1A/Annex), rekan satu shift,
+  /// shift sebelum/sesudah, serta daftar shift P1/P2/P3 saat pengguna Libur (L).
   static ShiftEvaluation evaluateShift({
     required MonthlySchedule schedule,
     MonthlySchedule? upcomingSchedule,
@@ -173,12 +176,40 @@ class ShiftLogic {
     }
 
     if (code == 'L') {
-      return const ShiftEvaluation(
+      final offDayGroups = [
+        AdjacentShiftInfo(
+          shiftLabel: 'P1 / R',
+          names: _collectPersonnelByShiftGroup(
+            schedule: schedule,
+            day: day,
+            targetGroup: 'MORNING_GROUP',
+          ),
+        ),
+        AdjacentShiftInfo(
+          shiftLabel: 'P2',
+          names: _collectPersonnelByShiftGroup(
+            schedule: schedule,
+            day: day,
+            targetGroup: 'P2',
+          ),
+        ),
+        AdjacentShiftInfo(
+          shiftLabel: 'P3',
+          names: _collectPersonnelByShiftGroup(
+            schedule: schedule,
+            day: day,
+            targetGroup: 'P3',
+          ),
+        ),
+      ];
+
+      return ShiftEvaluation(
         kind: ShiftStatusKind.offDay,
         normalizedCode: 'L',
         statusTitle: 'Libur',
-        colleagues: [],
+        colleagues: const [],
         offOrLeaveMessage: 'Anda Libur',
+        offDayShiftGroups: offDayGroups,
       );
     }
 
@@ -199,7 +230,7 @@ class ShiftLogic {
       }
       final otherCode = record.shiftForDay(day)?.trim().toUpperCase() ?? '';
       if (_isMatchingShift(code, otherCode)) {
-        colleagues.add(record.name);
+        colleagues.add(_formatColleagueDisplayName(record.name, otherCode));
       }
     }
 
@@ -221,7 +252,7 @@ class ShiftLogic {
     );
   }
 
-  /// Bagian 2.E: Menghitung pekerja shift sebelum & sesudah pengguna aktif.
+  /// Bagian 2.F: Menghitung pekerja shift sebelum & sesudah pengguna aktif.
   static ({AdjacentShiftInfo? previous, AdjacentShiftInfo? next})
       _evaluateAdjacentShifts({
     required MonthlySchedule schedule,
@@ -230,8 +261,8 @@ class ShiftLogic {
     required int day,
     required int maxDays,
   }) {
-    if (userCode == 'P1' || userCode == 'R') {
-      // Shift sebelum P1/R adalah P3 pada hari kemarin (D - 1).
+    if (_isMorningShiftGroup(userCode)) {
+      // Shift sebelum P1/P1A/R adalah P3 pada hari kemarin (D - 1).
       final AdjacentShiftInfo prev;
       if (day == 1) {
         prev = const AdjacentShiftInfo(
@@ -250,7 +281,7 @@ class ShiftLogic {
         );
       }
 
-      // Shift setelah P1/R adalah P2 pada hari yang sama (D).
+      // Shift setelah P1/P1A/R adalah P2 pada hari yang sama (D).
       final next = AdjacentShiftInfo(
         shiftLabel: 'P2',
         names: _collectPersonnelByShiftGroup(
@@ -264,13 +295,13 @@ class ShiftLogic {
     }
 
     if (userCode == 'P2') {
-      // Shift sebelum P2 adalah P1/R pada hari yang sama (D).
+      // Shift sebelum P2 adalah P1/P1A/R pada hari yang sama (D).
       final prev = AdjacentShiftInfo(
         shiftLabel: 'P1 / R',
         names: _collectPersonnelByShiftGroup(
           schedule: schedule,
           day: day,
-          targetGroup: 'P1_OR_R',
+          targetGroup: 'MORNING_GROUP',
         ),
       );
 
@@ -298,7 +329,7 @@ class ShiftLogic {
         ),
       );
 
-      // Shift setelah P3 adalah P1/R pada hari esok (D + 1).
+      // Shift setelah P3 adalah P1/P1A/R pada hari esok (D + 1).
       final AdjacentShiftInfo next;
       if (day < maxDays) {
         next = AdjacentShiftInfo(
@@ -306,7 +337,7 @@ class ShiftLogic {
           names: _collectPersonnelByShiftGroup(
             schedule: schedule,
             day: day + 1,
-            targetGroup: 'P1_OR_R',
+            targetGroup: 'MORNING_GROUP',
           ),
         );
       } else {
@@ -320,7 +351,7 @@ class ShiftLogic {
             names: _collectPersonnelByShiftGroup(
               schedule: upcomingSchedule,
               day: 1,
-              targetGroup: 'P1_OR_R',
+              targetGroup: 'MORNING_GROUP',
             ),
           );
         } else {
@@ -347,27 +378,39 @@ class ShiftLogic {
     for (final record in schedule.records) {
       final code = record.shiftForDay(day)?.trim().toUpperCase() ?? '';
       final matches = switch (targetGroup) {
-        'P1_OR_R' => code == 'P1' || code == 'R',
+        'MORNING_GROUP' => _isMorningShiftGroup(code),
         _ => code == targetGroup,
       };
       if (matches) {
-        result.add(record.name);
+        result.add(_formatColleagueDisplayName(record.name, code));
       }
     }
     return result;
   }
 
+  static bool _isMorningShiftGroup(String code) =>
+      code == 'P1' || code == 'P1A' || code == 'R';
+
   static bool _isMatchingShift(String userCode, String otherCode) {
-    if (userCode == 'P1' || userCode == 'R') {
-      return otherCode == 'P1' || otherCode == 'R';
+    if (_isMorningShiftGroup(userCode)) {
+      return _isMorningShiftGroup(otherCode);
     }
     return otherCode == userCode;
+  }
+
+  static String _formatColleagueDisplayName(String name, String shiftCode) {
+    if (shiftCode == 'P1A') {
+      return '$name (Annex)';
+    }
+    return name;
   }
 
   static String _formatShiftTitle(String code) {
     switch (code) {
       case 'P1':
         return 'Shift P1';
+      case 'P1A':
+        return 'Shift P1 (Annex)';
       case 'R':
         return 'Reguler (R)';
       case 'P2':
