@@ -249,7 +249,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final activeSchedule = _store.activeSchedule;
     final upcomingSchedule = _store.upcomingSchedule;
 
-    // First Run (Database Kosong) sesuai SPEC.md Bagian 4.C.
     if (activeSchedule == null && upcomingSchedule == null) {
       return PasteScheduleScreen(
         isFirstRun: true,
@@ -636,8 +635,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }) {
     final theme = Theme.of(context);
 
-    if (evaluation.kind == ShiftStatusKind.offDay ||
-        evaluation.kind == ShiftStatusKind.leave) {
+    if (evaluation.kind == ShiftStatusKind.leave) {
       return Center(
         child: Card(
           elevation: 0,
@@ -648,9 +646,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(
-                  evaluation.kind == ShiftStatusKind.offDay
-                      ? Icons.weekend_outlined
-                      : Icons.event_available_outlined,
+                  Icons.event_available_outlined,
                   size: 48,
                   color: theme.colorScheme.primary,
                 ),
@@ -688,16 +684,80 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       );
     }
 
+    final userIdentityKey =
+        '${_store.selectedUserName}_${displayedDate.year}-${displayedDate.month}-${displayedDate.day}';
+
+    if (evaluation.kind == ShiftStatusKind.offDay) {
+      return ListView(
+        padding: const EdgeInsets.only(top: 4, bottom: 20),
+        children: [
+          Card(
+            elevation: 0,
+            margin: EdgeInsets.zero,
+            color: theme.colorScheme.surfaceContainerHighest,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    Icons.weekend_outlined,
+                    size: 32,
+                    color: theme.colorScheme.primary,
+                  ),
+                  const SizedBox(width: 12),
+                  Flexible(
+                    child: Text(
+                      evaluation.offOrLeaveMessage ?? evaluation.statusTitle,
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (evaluation.offDayShiftGroups.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+              child: Text(
+                'Jadwal Rekan Hari Ini',
+                style: theme.textTheme.titleSmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+            for (var i = 0; i < evaluation.offDayShiftGroups.length; i++) ...[
+              _buildAdjacentShiftAccordion(
+                context: context,
+                tileKey: PageStorageKey(
+                  'offday_${evaluation.offDayShiftGroups[i].shiftLabel}_$userIdentityKey',
+                ),
+                title:
+                    'Lihat Jadwal Shift ${evaluation.offDayShiftGroups[i].shiftLabel}',
+                icon: Icons.schedule,
+                info: evaluation.offDayShiftGroups[i],
+              ),
+              if (i < evaluation.offDayShiftGroups.length - 1)
+                const SizedBox(height: 10),
+            ],
+          ],
+        ],
+      );
+    }
+
     final colleagues = evaluation.colleagues;
     final previousShift = evaluation.previousShift;
     final nextShift = evaluation.nextShift;
-    final userIdentityKey =
-        '${_store.selectedUserName}_${displayedDate.year}-${displayedDate.month}-${displayedDate.day}';
 
     return ListView(
       padding: const EdgeInsets.only(top: 4, bottom: 20),
       children: [
-        // 1. Dropdown / Accordion Atas: Shift Sebelumnya (tertutup secara default)
         if (previousShift != null) ...[
           _buildAdjacentShiftAccordion(
             context: context,
@@ -708,8 +768,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           ),
           const SizedBox(height: 12),
         ],
-
-        // 2. Header & Daftar Rekan Satu Shift
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
           child: Text(
@@ -758,8 +816,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             ),
             if (i < colleagues.length - 1) const Divider(height: 1),
           ],
-
-        // 3. Dropdown / Accordion Bawah: Shift Setelahnya (tertutup secara default)
         if (nextShift != null) ...[
           const SizedBox(height: 12),
           _buildAdjacentShiftAccordion(
@@ -935,7 +991,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 }
 
-/// Modal Bottom Sheet Kalender Bulan Aktif (angka tanggal + kode shift pengguna).
 class _MonthlyScheduleCalendarSheet extends StatelessWidget {
   const _MonthlyScheduleCalendarSheet({
     required this.schedule,
